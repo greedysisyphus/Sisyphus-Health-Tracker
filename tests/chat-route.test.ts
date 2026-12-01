@@ -220,4 +220,15 @@ describe("chat target resolution", () => {
   it("dates the instructions in Asia/Taipei", () => {
     expect(runInstructions("m1", new Date("2026-11-18T16:30:00Z"))).toContain("2026-11-19 00:30");
   });
+
+  it("counts a meal before 03:00 Taipei as the previous day and keeps the evening's session", () => {
+    const message = { id: "msg_00000001", text: "杯麵", photos: [], thumbs: [] };
+    const lateNight = new Date("2026-11-30T17:33:00Z"); // 12/1 01:33 Taipei
+    expect(runInstructions("m1", lateNight)).toContain("一律記在 2026-11-30");
+    expect(runInstructions("m1", lateNight)).not.toContain("一律記在 2026-12-01");
+    expect(runRequestBody(message, "secondary", lateNight).session_id).toBe("dashboard-secondary-2026-11-30");
+    const morning = new Date("2026-11-30T19:00:00Z"); // 12/1 03:00 Taipei
+    expect(runInstructions("m1", morning)).toContain("一律記在 2026-12-01");
+    expect(runRequestBody(message, "secondary", morning).session_id).toBe("dashboard-secondary-2026-12-01");
+  });
 });

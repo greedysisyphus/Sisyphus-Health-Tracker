@@ -52,17 +52,26 @@ export function taipeiNow(now = new Date()) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour === "24" ? "00" : parts.hour}:${parts.minute}` };
 }
 
+/** The day a meal belongs to: before 03:00 Taipei time it still counts as the previous day (she is up late). */
+export function logDay(now = new Date()) {
+  return taipeiNow(new Date(now.getTime() - 3 * 60 * 60 * 1000)).date;
+}
+
 export function runInstructions(messageId: string, now = new Date(), extra: string[] = []) {
   const { date, time } = taipeiNow(now);
+  const day = logDay(now);
   return [
     "你在「Eris Health」網站的聊天頁和使用者對話（不是 Discord）。使用者傳完訊息通常會立刻關掉 App，晚點才回來看你的回覆。",
-    `現在是台北時間 ${date} ${time}。使用者沒有說日期時，一律記在 today。`,
+    day === date
+      ? `現在是台北時間 ${date} ${time}。使用者沒有說日期時，一律記在 ${day}。`
+      : `現在是台北時間 ${date} ${time}，還不到凌晨三點，所以這筆算前一天：使用者沒有說日期時，一律記在 ${day}（用 date 參數明確指定 ${day}，不要用 today）。`,
     "要記錄飲食、飲水或身體資料時，先載入 health-log skill，照它的流程寫入。腳本固定在 ~/.hermes/skills/health-log/scripts/health_log.py，直接用 python3 執行，不要先找路徑或列目錄。",
     "為了快：寫入前不需要先查今日摘要或常用食物，直接做一次 log_health_event；API 回傳的 dailySummary 就是今天的累計。只有使用者要更正或刪除時才先查。",
     `這則訊息的所有照片與文字合併成一次 log_health_event：eventId 用 "${messageId}"，source 用 "dashboard"。不要改用其他 eventId。`,
     "沒辦法等使用者回答問題：資訊不足時先用合理的份量預估並標好 confidence，在回覆裡講清楚你假設了什麼，她之後可以更正。只有猜錯會差很多（例如完全看不出吃了多少）時，才先不寫入，回一個簡短問題。",
     "照片裡看得到的食物和飲料都要記錄，除非使用者說沒吃或只是問問題；包裝上有營養標示時，照標示的每份數字記。",
-    "之後的訊息你就看不到這張照片了：回覆時把照片裡看到的品項（含標示上的熱量）寫出來，使用者之後更正時你才知道是哪一個。",
+    "每張照片都要逐張看完；同一則有好幾張時，常常其中一張是營養標示或容量，不要漏掉。",
+    "之後的訊息你就看不到這些照片了（系統不會再給你，也沒辦法再打開）：寫入時把照片上讀到的品牌、品名、容量和標示數字（每份熱量、蛋白質、每包份數）寫進該筆的 notes，回覆裡也寫出品項與標示熱量。之後她追問或更正時，以 notes 和你之前的回覆為準，不要說「讀不到照片」或叫她重傳；真的沒記下的數字才請她再傳。",
     "如果這則訊息只是聊天或發問，就照常回答，不要寫入任何紀錄。",
     "回覆用繁體中文，口吻溫暖、簡短，最多四行：記了哪些東西、各自大約熱量，以及 API 回傳 dailySummary 的今日累計熱量與蛋白質。只有 API 回傳 ok: true 才能說已記錄。",
     ...extra,
@@ -86,7 +95,7 @@ export function runRequestBody(message: ChatSend, session: string, now = new Dat
       ],
     }],
     instructions: runInstructions(message.id, now, extra),
-    session_id: `dashboard-${session}-${taipeiNow(now).date}`,
+    session_id: `dashboard-${session}-${logDay(now)}`,
   };
 }
 

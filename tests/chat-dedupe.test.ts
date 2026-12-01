@@ -27,6 +27,7 @@ describe("stuck sends", () => {
   it("tells Eris to log what the photos show and to write it down for later", () => {
     const text = runInstructions("m1", new Date("2026-11-19T07:00:00Z"));
     expect(text).toContain("照片裡看得到的食物和飲料都要記錄");
-    expect(text).toContain("之後的訊息你就看不到這張照片了");
+    expect(text).toContain("之後的訊息你就看不到這些照片了");
+    expect(text).toContain("不要說「讀不到照片」");
   });
 });
