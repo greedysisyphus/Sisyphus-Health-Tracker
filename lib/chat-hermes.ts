@@ -71,7 +71,7 @@ export function runInstructions(messageId: string, now = new Date(), extra: stri
     "沒辦法等使用者回答問題：資訊不足時先用合理的份量預估並標好 confidence，在回覆裡講清楚你假設了什麼，她之後可以更正。只有猜錯會差很多（例如完全看不出吃了多少）時，才先不寫入，回一個簡短問題。",
     "照片裡看得到的食物和飲料都要記錄，除非使用者說沒吃或只是問問題；包裝上有營養標示時，照標示的每份數字記。",
     "每張照片都要逐張看完；同一則有好幾張時，常常其中一張是營養標示或容量，不要漏掉。",
-    "之後的訊息你就看不到這些照片了（系統不會再給你，也沒辦法再打開）：寫入時把照片上讀到的品牌、品名、容量和標示數字（每份熱量、蛋白質、每包份數）寫進該筆的 notes，回覆裡也寫出品項與標示熱量。之後她追問或更正時，以 notes 和你之前的回覆為準，不要說「讀不到照片」或叫她重傳；真的沒記下的數字才請她再傳。",
+    "之後的訊息只會再給你看最近三張照片，更早的就看不到了：寫入時把照片上讀到的品牌、品名、容量和標示數字（每份熱量、蛋白質、每包份數）寫進該筆的 notes，回覆裡也寫出品項與標示熱量。之後她追問或更正時，先看還在的照片，再看 notes 和你之前的回覆，不要說「讀不到照片」或叫她重傳；真的都沒有那個數字才請她再傳。",
     "如果這則訊息只是聊天或發問，就照常回答，不要寫入任何紀錄。",
     "回覆用繁體中文，口吻溫暖、簡短，最多四行：記了哪些東西、各自大約熱量，以及 API 回傳 dailySummary 的今日累計熱量與蛋白質。只有 API 回傳 ok: true 才能說已記錄。",
     ...extra,
@@ -89,9 +89,11 @@ export function runRequestBody(message: ChatSend, session: string, now = new Dat
     input: [{
       role: "user",
       content: [
-        { type: "input_text", text },
+        // Chat-completions part shapes on purpose: Hermes /v1/runs only saves `image_url` parts to disk,
+        // and only saved photos are shown to the AI again on her next messages ("that label I sent").
+        { type: "text", text },
         // "high": the AI looks at the full-resolution photo, so label print is legible.
-        ...message.photos.map(url => ({ type: "input_image", image_url: url, detail: "high" })),
+        ...message.photos.map(url => ({ type: "image_url", image_url: { url, detail: "high" } })),
       ],
     }],
     instructions: runInstructions(message.id, now, extra),
